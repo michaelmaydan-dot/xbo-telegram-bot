@@ -20,8 +20,9 @@ XBO_SPOT_BASE = "https://www.xbo.com/platform/spot"
 XBO_API_BASE = "https://api.xbo.com"
 XBO_LOGO_CDN = "https://assets.xbo.com/token-icons/png"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-TEMPLATE_PATH = os.path.join(BASE_DIR, "template.png")
-TEMPLATE_INSTA_PATH = os.path.join(BASE_DIR, "template_insta.png")
+TEMPLATE_STORY = os.path.join(BASE_DIR, "template_story.jpg")
+TEMPLATE_SQUARE = os.path.join(BASE_DIR, "template_square.jpg")
+TEMPLATE_WIDE = os.path.join(BASE_DIR, "template_wide.jpg")
 LOGOS_DIR = os.path.join(BASE_DIR, "logos")
 FONT_BLACK = os.path.join(BASE_DIR, "fonts", "fonnts.com-Apertura_Black.otf")
 FONT_MEDIUM = os.path.join(BASE_DIR, "fonts", "fonnts.com-Apertura_Medium.otf")
@@ -354,87 +355,124 @@ def get_token_logo(token: TokenData, size: int):
     return _create_text_logo(token.symbol, size)
 
 
-def generate_image_telegram(tokens: list[TokenData]) -> BytesIO:
-    """Горизонтальная картинка 640x360 для Telegram."""
+def _draw_centered(draw, x, y, text, font, fill):
+    """Рисует текст по центру точки (x, y)."""
+    bbox = draw.textbbox((0, 0), text, font=font)
+    tw = bbox[2] - bbox[0]; th = bbox[3] - bbox[1]
+    draw.text((x - tw // 2, y - th // 2 - bbox[1]), text, fill=fill, font=font)
+
+
+def _draw_at_bottomleft(draw, x, y_bottom, text, font, fill):
+    """Рисует текст так, чтобы его лево-низ совпал с (x, y_bottom)."""
+    bbox = draw.textbbox((0, 0), text, font=font)
+    th = bbox[3] - bbox[1]
+    draw.text((x, y_bottom - th - bbox[1]), text, fill=fill, font=font)
+    return bbox[2] - bbox[0]
+
+
+def generate_image_story(tokens: list[TokenData]) -> BytesIO:
+    """Story 1080x1920 для Instagram Stories."""
     from PIL import Image, ImageDraw
 
-    img = Image.open(TEMPLATE_PATH).convert("RGBA")
-    W, H = img.size
+    img = Image.open(TEMPLATE_STORY).convert("RGBA")
     draw = ImageDraw.Draw(img)
-    print(f"   📐 Шаблон TG: {W}x{H}")
-
-    f_badge = _load_font(FONT_MEDIUM, 14)
-    f_ticker = _load_font(FONT_REGULAR, 20)
-    f_price = _load_font(FONT_BLACK, 20)
-
-    CARD_X = [89, 202, 320, 434, 549]
-    BADGE_Y = 107
-    LOGO_Y = 157
-    NAME_Y = 230
-    PRICE_Y = 252
-    LOGO_SIZE = 50
-
-    def draw_centered(x, y, text, font, fill):
-        bbox = draw.textbbox((0, 0), text, font=font)
-        tw = bbox[2] - bbox[0]
-        th = bbox[3] - bbox[1]
-        draw.text((x - tw // 2, y - th // 2 - bbox[1]), text, fill=fill, font=font)
-
-    for i, t in enumerate(tokens[:5]):
-        x = CARD_X[i]
-        draw_centered(x, BADGE_Y, f"+{t.daily_gain:.2f}%", f_badge, (255, 255, 255))
-        logo = get_token_logo(t, LOGO_SIZE)
-        img.paste(logo, (x - LOGO_SIZE // 2, LOGO_Y - LOGO_SIZE // 2), logo)
-        draw_centered(x, NAME_Y, t.symbol, f_ticker, (255, 255, 255))
-        draw_centered(x, PRICE_Y, f"${fmt_price(t.price)}", f_price, (255, 255, 255))
-
-    buf = BytesIO()
-    img.convert("RGB").save(buf, format="PNG", quality=95)
-    buf.seek(0)
-    return buf
-
-
-def generate_image_insta(tokens: list[TokenData]) -> BytesIO:
-    """Вертикальная картинка 1080x1920 для Instagram."""
-    from PIL import Image, ImageDraw
-
-    img = Image.open(TEMPLATE_INSTA_PATH).convert("RGBA")
-    W, H = img.size
-    draw = ImageDraw.Draw(img)
-    print(f"   📐 Шаблон Insta: {W}x{H}")
+    print(f"   📐 Story: {img.size[0]}x{img.size[1]}")
 
     f_badge = _load_font(FONT_MEDIUM, 32)
     f_ticker = _load_font(FONT_REGULAR, 40)
     f_price = _load_font(FONT_BLACK, 40)
 
-    ROW_Y = [592, 804, 1018, 1232, 1447]
-    LOGO_X = 220
-    TEXT_X = 376
-    BADGE_X = 840
-    LOGO_SIZE = 135
-
-    def draw_centered(x, y, text, font, fill):
-        bbox = draw.textbbox((0, 0), text, font=font)
-        tw = bbox[2] - bbox[0]
-        th = bbox[3] - bbox[1]
-        draw.text((x - tw // 2, y - th // 2 - bbox[1]), text, fill=fill, font=font)
-
-    def draw_left(x, y, text, font, fill):
-        bbox = draw.textbbox((0, 0), text, font=font)
-        th = bbox[3] - bbox[1]
-        draw.text((x, y - th // 2 - bbox[1]), text, fill=fill, font=font)
-        return bbox[2] - bbox[0]
+    # Координаты из Paint (лого=центр, текст=лево-низ, бейдж=центр)
+    ROW_Y = [657, 806, 955, 1104, 1253]  # шаг 149
+    LOGO_X = 164
+    TICKER_X = 241   # лево-низ тикера
+    TICKER_Y_OFF = 676 - 657  # смещение от центра строки = 19
+    PRICE_X = 351    # лево-низ цены
+    PRICE_Y_OFF = 681 - 657   # = 24
+    BADGE_X = 893
+    LOGO_SIZE = 100
 
     for i, t in enumerate(tokens[:5]):
         y = ROW_Y[i]
         logo = get_token_logo(t, LOGO_SIZE)
         img.paste(logo, (LOGO_X - LOGO_SIZE // 2, y - LOGO_SIZE // 2), logo)
-        ticker_w = draw_left(TEXT_X, y, t.symbol, f_ticker, (255, 255, 255))
-        draw_left(TEXT_X + ticker_w + 15, y, f"${fmt_price(t.price)}", f_price, (255, 255, 255))
-        draw_centered(BADGE_X, y, f"+{t.daily_gain:.2f}%", f_badge, (255, 255, 255))
+        _draw_at_bottomleft(draw, TICKER_X, y + TICKER_Y_OFF, t.symbol, f_ticker, (255, 255, 255))
+        _draw_at_bottomleft(draw, PRICE_X, y + PRICE_Y_OFF, f"${fmt_price(t.price)}", f_price, (255, 255, 255))
+        _draw_centered(draw, BADGE_X, y, f"{t.daily_gain:.2f}%", f_badge, (255, 255, 255))
 
     buf = BytesIO()
-    img.convert("RGB").save(buf, format="PNG", quality=95)
+    img.convert("RGB").save(buf, format="JPEG", quality=92)
+    buf.seek(0)
+    return buf
+
+
+def generate_image_square(tokens: list[TokenData]) -> BytesIO:
+    """Square 1080x1080 для Instagram поста."""
+    from PIL import Image, ImageDraw
+
+    img = Image.open(TEMPLATE_SQUARE).convert("RGBA")
+    draw = ImageDraw.Draw(img)
+    print(f"   📐 Square: {img.size[0]}x{img.size[1]}")
+
+    f_badge = _load_font(FONT_MEDIUM, 36)
+    f_ticker = _load_font(FONT_REGULAR, 46)
+    f_price = _load_font(FONT_BLACK, 46)
+
+    ROW_Y = [268, 408, 548, 688, 828]  # шаг 140
+    LOGO_X = 148
+    TICKER_X = 214
+    TICKER_Y_OFF = 286 - 268  # = 18
+    PRICE_X = 325
+    PRICE_Y_OFF = 292 - 268   # = 24
+    BADGE_X = 909
+    LOGO_SIZE = 90
+
+    for i, t in enumerate(tokens[:5]):
+        y = ROW_Y[i]
+        logo = get_token_logo(t, LOGO_SIZE)
+        img.paste(logo, (LOGO_X - LOGO_SIZE // 2, y - LOGO_SIZE // 2), logo)
+        _draw_at_bottomleft(draw, TICKER_X, y + TICKER_Y_OFF, t.symbol, f_ticker, (255, 255, 255))
+        _draw_at_bottomleft(draw, PRICE_X, y + PRICE_Y_OFF, f"${fmt_price(t.price)}", f_price, (255, 255, 255))
+        _draw_centered(draw, BADGE_X, y, f"{t.daily_gain:.2f}%", f_badge, (255, 255, 255))
+
+    buf = BytesIO()
+    img.convert("RGB").save(buf, format="JPEG", quality=92)
+    buf.seek(0)
+    return buf
+
+
+def generate_image_wide(tokens: list[TokenData]) -> BytesIO:
+    """Wide 640x360 для Telegram / X."""
+    from PIL import Image, ImageDraw
+
+    img = Image.open(TEMPLATE_WIDE).convert("RGBA")
+    draw = ImageDraw.Draw(img)
+    print(f"   📐 Wide: {img.size[0]}x{img.size[1]}")
+
+    f_badge = _load_font(FONT_MEDIUM, 14)
+    f_ticker = _load_font(FONT_REGULAR, 18)
+    f_price = _load_font(FONT_BLACK, 14)
+
+    ROW_Y = [54, 118, 182, 246, 310]  # шаг 64
+    LOGO_X = 323
+    TICKER_X = 352   # лево-низ тикера (верхняя строка)
+    TICKER_Y_OFF = 53 - 54   # = -1
+    PRICE_X = 351    # лево-низ цены (нижняя строка)
+    PRICE_Y_OFF = 71 - 54    # = 17
+    BADGE_X = 560
+    LOGO_SIZE = 45
+
+    for i, t in enumerate(tokens[:5]):
+        y = ROW_Y[i]
+        logo = get_token_logo(t, LOGO_SIZE)
+        img.paste(logo, (LOGO_X - LOGO_SIZE // 2, y - LOGO_SIZE // 2), logo)
+        # Wide: тикер сверху, цена снизу (2 строки)
+        _draw_at_bottomleft(draw, TICKER_X, y + TICKER_Y_OFF, t.symbol, f_ticker, (255, 255, 255))
+        _draw_at_bottomleft(draw, PRICE_X, y + PRICE_Y_OFF, f"${fmt_price(t.price)}", f_price, (200, 200, 220))
+        _draw_centered(draw, BADGE_X, y, f"{t.daily_gain:.2f}%", f_badge, (255, 255, 255))
+
+    buf = BytesIO()
+    img.convert("RGB").save(buf, format="JPEG", quality=92)
     buf.seek(0)
     return buf
 
@@ -476,33 +514,31 @@ def _resolve_thread_id():
         return None
 
 
-def send_telegram(text, image_tg=None, image_insta=None):
+def send_telegram(text, image_wide=None, image_story=None, image_square=None):
     try:
         thread_id = _resolve_thread_id()
         base_data = {"chat_id": TELEGRAM_CHAT_ID}
         if thread_id is not None:
             base_data["message_thread_id"] = thread_id
 
-        # 1. Отправляем картинку для Telegram (с текстом если влезает)
-        if image_tg:
+        # 1. Wide картинка + текст
+        if image_wide:
             if len(text) <= 1024:
                 data = {**base_data, "caption": text, "parse_mode": "HTML"}
                 r = requests.post(
                     f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendPhoto",
                     data=data,
-                    files={"photo": ("top5_tg.png", image_tg, "image/png")}, timeout=30)
-                res = r.json()
-                if not res.get("ok"):
-                    print(f"❌ sendPhoto TG: {res.get('description')}")
+                    files={"photo": ("movers_wide.jpg", image_wide, "image/jpeg")}, timeout=30)
+                if not r.json().get("ok"):
+                    print(f"❌ sendPhoto wide: {r.json().get('description')}")
                     return False
             else:
-                # Фото отдельно, текст отдельно
                 r1 = requests.post(
                     f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendPhoto",
                     data=base_data,
-                    files={"photo": ("top5_tg.png", image_tg, "image/png")}, timeout=30)
+                    files={"photo": ("movers_wide.jpg", image_wide, "image/jpeg")}, timeout=30)
                 if not r1.json().get("ok"):
-                    print(f"❌ sendPhoto TG: {r1.json().get('description')}")
+                    print(f"❌ sendPhoto wide: {r1.json().get('description')}")
                     return False
                 payload = {**base_data, "text": text, "parse_mode": "HTML",
                            "disable_web_page_preview": True}
@@ -515,23 +551,21 @@ def send_telegram(text, image_tg=None, image_insta=None):
         else:
             payload = {**base_data, "text": text, "parse_mode": "HTML",
                        "disable_web_page_preview": True}
-            r = requests.post(
-                f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage",
-                json=payload, timeout=30)
-            if not r.json().get("ok"):
-                print(f"❌ sendMessage: {r.json().get('description')}")
-                return False
+            requests.post(f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage",
+                          json=payload, timeout=30)
 
-        # 2. Отправляем картинку для Instagram (как отдельное фото)
-        if image_insta:
-            r3 = requests.post(
-                f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendPhoto",
-                data=base_data,
-                files={"photo": ("top5_insta.png", image_insta, "image/png")}, timeout=30)
-            if r3.json().get("ok"):
-                print("✅ Insta-картинка отправлена")
-            else:
-                print(f"⚠️ Insta-картинка не отправлена: {r3.json().get('description')}")
+        # 2. Story и Square как доп. фото
+        for name, img in [("story", image_story), ("square", image_square)]:
+            if img:
+                img.seek(0)
+                r = requests.post(
+                    f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendPhoto",
+                    data=base_data,
+                    files={"photo": (f"movers_{name}.jpg", img, "image/jpeg")}, timeout=30)
+                if r.json().get("ok"):
+                    print(f"✅ {name} отправлена")
+                else:
+                    print(f"⚠️ {name}: {r.json().get('description')}")
 
         print("✅ Отправлено в Telegram!")
         return True
@@ -550,7 +584,7 @@ def html_to_plain(html: str) -> str:
     return text.strip()
 
 
-def send_cockpit(caption: str, image_tg: BytesIO | None, image_insta: BytesIO | None) -> bool:
+def send_cockpit(caption: str, image_wide=None, image_story=None, image_square=None) -> bool:
     """Отправка в XBO Marketing Cockpit."""
     if not XBO_COCKPIT_TOKEN:
         print("⚠️ XBO_COCKPIT_TOKEN не задан — пропускаем cockpit")
@@ -562,20 +596,10 @@ def send_cockpit(caption: str, image_tg: BytesIO | None, image_insta: BytesIO | 
         today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
         files = []
-        if image_tg:
-            image_tg.seek(0)
-            from PIL import Image as PILImage
-            tg_jpg = BytesIO()
-            PILImage.open(image_tg).convert("RGB").save(tg_jpg, format="JPEG", quality=90)
-            tg_jpg.seek(0)
-            files.append(("images", ("movers_wide.jpg", tg_jpg, "image/jpeg")))
-        if image_insta:
-            image_insta.seek(0)
-            from PIL import Image as PILImage
-            insta_jpg = BytesIO()
-            PILImage.open(image_insta).convert("RGB").save(insta_jpg, format="JPEG", quality=90)
-            insta_jpg.seek(0)
-            files.append(("images", ("movers_story.jpg", insta_jpg, "image/jpeg")))
+        for name, img in [("movers_wide.jpg", image_wide), ("movers_story.jpg", image_story), ("movers_square.jpg", image_square)]:
+            if img:
+                img.seek(0)
+                files.append(("images", (name, img, "image/jpeg")))
 
         if not files:
             print("❌ Cockpit: нет картинок для отправки")
@@ -618,29 +642,23 @@ def main():
     for t in tokens:
         print(f"   {t.symbol}: ${fmt_price(t.price)} | +{t.daily_gain}%")
 
-    # Генерация картинки для Telegram (640x360)
-    image_tg = None
-    try:
-        image_tg = generate_image_telegram(tokens)
-        print("🖼️ TG-картинка готова")
-    except Exception as e:
-        print(f"⚠️ TG-картинка не создана: {e}")
-
-    # Генерация картинки для Instagram (1080x1920)
-    image_insta = None
-    try:
-        image_insta = generate_image_insta(tokens)
-        print("🖼️ Insta-картинка готова")
-    except Exception as e:
-        print(f"⚠️ Insta-картинка не создана: {e}")
+    # Генерация 3 картинок
+    images = {}
+    for name, func in [("story", generate_image_story), ("square", generate_image_square), ("wide", generate_image_wide)]:
+        try:
+            images[name] = func(tokens)
+            print(f"🖼️ {name} готова")
+        except Exception as e:
+            print(f"⚠️ {name} не создана: {e}")
+            images[name] = None
 
     caption = build_post(tokens)
 
-    # Отправка в Telegram
-    send_telegram(caption, image_tg, image_insta)
+    # Отправка в Telegram (wide + текст, потом story и square отдельно)
+    send_telegram(caption, images.get("wide"), images.get("story"), images.get("square"))
 
-    # Отправка в Cockpit
-    send_cockpit(caption, image_tg, image_insta)
+    # Отправка в Cockpit (все 3 картинки)
+    send_cockpit(caption, images.get("wide"), images.get("story"), images.get("square"))
 
 
 if __name__ == "__main__":
