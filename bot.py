@@ -379,26 +379,26 @@ def generate_image_story(tokens: list[TokenData]) -> BytesIO:
     print(f"   📐 Story: {img.size[0]}x{img.size[1]}")
 
     f_badge = _load_font(FONT_MEDIUM, 32)
-    f_ticker = _load_font(FONT_REGULAR, 40)
-    f_price = _load_font(FONT_BLACK, 40)
+    f_ticker = _load_font(FONT_BLACK, 40)
+    f_price = _load_font(FONT_REGULAR, 40)
 
-    # Координаты из Paint (лого=центр, текст=лево-низ, бейдж=центр)
     ROW_Y = [657, 806, 955, 1104, 1253]  # шаг 149
     LOGO_X = 164
-    TICKER_X = 241   # лево-низ тикера
-    TICKER_Y_OFF = 676 - 657  # смещение от центра строки = 19
-    PRICE_X = 351    # лево-низ цены
-    PRICE_Y_OFF = 681 - 657   # = 24
+    TICKER_X = 241
+    TICKER_Y_OFF = 19
+    PRICE_Y_OFF = 24
+    PRICE_GAP = 15  # минимальный отступ тикер→цена
     BADGE_X = 893
-    LOGO_SIZE = 100
+    LOGO_SIZE = 90  # было 100, -10%
 
     for i, t in enumerate(tokens[:5]):
         y = ROW_Y[i]
         logo = get_token_logo(t, LOGO_SIZE)
         img.paste(logo, (LOGO_X - LOGO_SIZE // 2, y - LOGO_SIZE // 2), logo)
-        _draw_at_bottomleft(draw, TICKER_X, y + TICKER_Y_OFF, t.symbol, f_ticker, (255, 255, 255))
-        _draw_at_bottomleft(draw, PRICE_X, y + PRICE_Y_OFF, f"${fmt_price(t.price)}", f_price, (255, 255, 255))
-        _draw_centered(draw, BADGE_X, y, f"{t.daily_gain:.2f}%", f_badge, (255, 255, 255))
+        tw = _draw_at_bottomleft(draw, TICKER_X, y + TICKER_Y_OFF, t.symbol, f_ticker, (255, 255, 255))
+        price_x = TICKER_X + tw + PRICE_GAP
+        _draw_at_bottomleft(draw, price_x, y + PRICE_Y_OFF, f"${fmt_price(t.price)}", f_price, (180, 180, 200))
+        _draw_centered(draw, BADGE_X, y, f"{t.daily_gain:.2f}%", f_badge, (0, 0, 0))
 
     buf = BytesIO()
     img.convert("RGB").save(buf, format="JPEG", quality=92)
@@ -415,25 +415,26 @@ def generate_image_square(tokens: list[TokenData]) -> BytesIO:
     print(f"   📐 Square: {img.size[0]}x{img.size[1]}")
 
     f_badge = _load_font(FONT_MEDIUM, 36)
-    f_ticker = _load_font(FONT_REGULAR, 46)
-    f_price = _load_font(FONT_BLACK, 46)
+    f_ticker = _load_font(FONT_BLACK, 46)
+    f_price = _load_font(FONT_REGULAR, 46)
 
     ROW_Y = [268, 408, 548, 688, 828]  # шаг 140
     LOGO_X = 148
     TICKER_X = 214
-    TICKER_Y_OFF = 286 - 268  # = 18
-    PRICE_X = 325
-    PRICE_Y_OFF = 292 - 268   # = 24
+    TICKER_Y_OFF = 18
+    PRICE_Y_OFF = 24
+    PRICE_GAP = 15
     BADGE_X = 909
-    LOGO_SIZE = 90
+    LOGO_SIZE = 81  # было 90, -10%
 
     for i, t in enumerate(tokens[:5]):
         y = ROW_Y[i]
         logo = get_token_logo(t, LOGO_SIZE)
         img.paste(logo, (LOGO_X - LOGO_SIZE // 2, y - LOGO_SIZE // 2), logo)
-        _draw_at_bottomleft(draw, TICKER_X, y + TICKER_Y_OFF, t.symbol, f_ticker, (255, 255, 255))
-        _draw_at_bottomleft(draw, PRICE_X, y + PRICE_Y_OFF, f"${fmt_price(t.price)}", f_price, (255, 255, 255))
-        _draw_centered(draw, BADGE_X, y, f"{t.daily_gain:.2f}%", f_badge, (255, 255, 255))
+        tw = _draw_at_bottomleft(draw, TICKER_X, y + TICKER_Y_OFF, t.symbol, f_ticker, (255, 255, 255))
+        price_x = TICKER_X + tw + PRICE_GAP
+        _draw_at_bottomleft(draw, price_x, y + PRICE_Y_OFF, f"${fmt_price(t.price)}", f_price, (180, 180, 200))
+        _draw_centered(draw, BADGE_X, y, f"{t.daily_gain:.2f}%", f_badge, (0, 0, 0))
 
     buf = BytesIO()
     img.convert("RGB").save(buf, format="JPEG", quality=92)
@@ -450,26 +451,26 @@ def generate_image_wide(tokens: list[TokenData]) -> BytesIO:
     print(f"   📐 Wide: {img.size[0]}x{img.size[1]}")
 
     f_badge = _load_font(FONT_MEDIUM, 14)
-    f_ticker = _load_font(FONT_REGULAR, 18)
-    f_price = _load_font(FONT_BLACK, 14)
+    f_ticker = _load_font(FONT_BLACK, 18)
+    f_price = _load_font(FONT_REGULAR, 14)
 
     ROW_Y = [54, 118, 182, 246, 310]  # шаг 64
     LOGO_X = 323
-    TICKER_X = 352   # лево-низ тикера (верхняя строка)
-    TICKER_Y_OFF = 53 - 54   # = -1
-    PRICE_X = 351    # лево-низ цены (нижняя строка)
-    PRICE_Y_OFF = 71 - 54    # = 17
+    TICKER_X = 352
+    TICKER_Y_OFF = -1
+    PRICE_X = 351
+    PRICE_Y_OFF = 17
     BADGE_X = 560
-    LOGO_SIZE = 45
+    LOGO_SIZE = 40  # было 45, -10%
 
     for i, t in enumerate(tokens[:5]):
         y = ROW_Y[i]
         logo = get_token_logo(t, LOGO_SIZE)
         img.paste(logo, (LOGO_X - LOGO_SIZE // 2, y - LOGO_SIZE // 2), logo)
-        # Wide: тикер сверху, цена снизу (2 строки)
+        # Wide: тикер сверху, цена снизу (2 строки — не пересекаются)
         _draw_at_bottomleft(draw, TICKER_X, y + TICKER_Y_OFF, t.symbol, f_ticker, (255, 255, 255))
-        _draw_at_bottomleft(draw, PRICE_X, y + PRICE_Y_OFF, f"${fmt_price(t.price)}", f_price, (200, 200, 220))
-        _draw_centered(draw, BADGE_X, y, f"{t.daily_gain:.2f}%", f_badge, (255, 255, 255))
+        _draw_at_bottomleft(draw, PRICE_X, y + PRICE_Y_OFF, f"${fmt_price(t.price)}", f_price, (180, 180, 200))
+        _draw_centered(draw, BADGE_X, y, f"{t.daily_gain:.2f}%", f_badge, (0, 0, 0))
 
     buf = BytesIO()
     img.convert("RGB").save(buf, format="JPEG", quality=92)
