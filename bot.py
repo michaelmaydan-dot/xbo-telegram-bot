@@ -370,6 +370,13 @@ def _draw_at_bottomleft(draw, x, y_bottom, text, font, fill):
     return bbox[2] - bbox[0]
 
 
+def _draw_at_topleft(draw, x, y, text, font, fill):
+    """Рисует текст так, чтобы его лево-верх совпал с (x, y)."""
+    bbox = draw.textbbox((0, 0), text, font=font)
+    draw.text((x - bbox[0], y - bbox[1]), text, fill=fill, font=font)
+    return bbox[2] - bbox[0]
+
+
 def generate_image_story(tokens: list[TokenData]) -> BytesIO:
     """Story 1080x1920 для Instagram Stories."""
     from PIL import Image, ImageDraw
@@ -378,27 +385,34 @@ def generate_image_story(tokens: list[TokenData]) -> BytesIO:
     draw = ImageDraw.Draw(img)
     print(f"   📐 Story: {img.size[0]}x{img.size[1]}")
 
-    f_badge = _load_font(FONT_MEDIUM, 32)
-    f_ticker = _load_font(FONT_BLACK, 40)
-    f_price = _load_font(FONT_REGULAR, 40)
+    # Координаты из Figma (1080×1920)
+    # Logo: 90×90, Name: h34, Price: h34, Pill: 138×56, %text: h22
+    f_badge = _load_font(FONT_MEDIUM, 22)
+    f_ticker = _load_font(FONT_BLACK, 34)
+    f_price = _load_font(FONT_REGULAR, 34)
 
-    ROW_Y = [657, 806, 955, 1104, 1253]  # шаг 149
-    LOGO_X = 164
-    TICKER_X = 241
-    TICKER_Y_OFF = 19
-    PRICE_Y_OFF = 24
-    PRICE_GAP = 15  # минимальный отступ тикер→цена
-    BADGE_X = 893
-    LOGO_SIZE = 90  # было 100, -10%
+    # Logo top-left X=120, Y=[613,763,913,1063,1213], size 90×90
+    LOGO_XY = [(120, 613), (120, 763), (120, 913), (120, 1063), (120, 1213)]
+    LOGO_SIZE = 90
+    # Name top-left: X=240, Y=[641,791,941,1091,1241]
+    NAME_X = 240
+    NAME_Y = [641, 791, 941, 1091, 1241]
+    # Price top-left: X varies (after name), Y same as name
+    # Pill center: X=822+138/2=891, Y=[630+28,780+28,...] = [658,808,958,1108,1258]
+    PILL_CX = 891
+    PILL_CY = [658, 808, 958, 1108, 1258]
+    PRICE_GAP = 20
 
     for i, t in enumerate(tokens[:5]):
-        y = ROW_Y[i]
+        lx, ly = LOGO_XY[i]
         logo = get_token_logo(t, LOGO_SIZE)
-        img.paste(logo, (LOGO_X - LOGO_SIZE // 2, y - LOGO_SIZE // 2), logo)
-        tw = _draw_at_bottomleft(draw, TICKER_X, y + TICKER_Y_OFF, t.symbol, f_ticker, (255, 255, 255))
-        price_x = TICKER_X + tw + PRICE_GAP
-        _draw_at_bottomleft(draw, price_x, y + PRICE_Y_OFF, f"${fmt_price(t.price)}", f_price, (180, 180, 200))
-        _draw_centered(draw, BADGE_X, y, f"{t.daily_gain:.2f}%", f_badge, (0, 0, 0))
+        img.paste(logo, (lx, ly), logo)
+        # Ticker (bold white)
+        tw = _draw_at_topleft(draw, NAME_X, NAME_Y[i], t.symbol, f_ticker, (255, 255, 255))
+        # Price (regular gray, after ticker)
+        _draw_at_topleft(draw, NAME_X + tw + PRICE_GAP, NAME_Y[i], f"${fmt_price(t.price)}", f_price, (180, 180, 200))
+        # Badge (black text, centered on pill)
+        _draw_centered(draw, PILL_CX, PILL_CY[i], f"{t.daily_gain:.2f}%", f_badge, (0, 0, 0))
 
     buf = BytesIO()
     img.convert("RGB").save(buf, format="JPEG", quality=92)
@@ -414,27 +428,27 @@ def generate_image_square(tokens: list[TokenData]) -> BytesIO:
     draw = ImageDraw.Draw(img)
     print(f"   📐 Square: {img.size[0]}x{img.size[1]}")
 
-    f_badge = _load_font(FONT_MEDIUM, 36)
-    f_ticker = _load_font(FONT_BLACK, 46)
-    f_price = _load_font(FONT_REGULAR, 46)
+    # Координаты из Figma (1080×1080)
+    # Logo: 90×90, Name: h34, Price: h34, Pill: 138×56, %text: h22
+    f_badge = _load_font(FONT_MEDIUM, 22)
+    f_ticker = _load_font(FONT_BLACK, 34)
+    f_price = _load_font(FONT_REGULAR, 34)
 
-    ROW_Y = [268, 408, 548, 688, 828]  # шаг 140
-    LOGO_X = 148
-    TICKER_X = 214
-    TICKER_Y_OFF = 18
-    PRICE_Y_OFF = 24
-    PRICE_GAP = 15
-    BADGE_X = 909
-    LOGO_SIZE = 81  # было 90, -10%
+    LOGO_XY = [(104, 223), (104, 363), (104, 503), (104, 643), (104, 783)]
+    LOGO_SIZE = 90
+    NAME_X = 214
+    NAME_Y = [251, 391, 531, 671, 811]
+    PILL_CX = 907  # 838 + 138/2
+    PILL_CY = [268, 408, 548, 688, 828]  # pill_y + 56/2
+    PRICE_GAP = 20
 
     for i, t in enumerate(tokens[:5]):
-        y = ROW_Y[i]
+        lx, ly = LOGO_XY[i]
         logo = get_token_logo(t, LOGO_SIZE)
-        img.paste(logo, (LOGO_X - LOGO_SIZE // 2, y - LOGO_SIZE // 2), logo)
-        tw = _draw_at_bottomleft(draw, TICKER_X, y + TICKER_Y_OFF, t.symbol, f_ticker, (255, 255, 255))
-        price_x = TICKER_X + tw + PRICE_GAP
-        _draw_at_bottomleft(draw, price_x, y + PRICE_Y_OFF, f"${fmt_price(t.price)}", f_price, (180, 180, 200))
-        _draw_centered(draw, BADGE_X, y, f"{t.daily_gain:.2f}%", f_badge, (0, 0, 0))
+        img.paste(logo, (lx, ly), logo)
+        tw = _draw_at_topleft(draw, NAME_X, NAME_Y[i], t.symbol, f_ticker, (255, 255, 255))
+        _draw_at_topleft(draw, NAME_X + tw + PRICE_GAP, NAME_Y[i], f"${fmt_price(t.price)}", f_price, (180, 180, 200))
+        _draw_centered(draw, PILL_CX, PILL_CY[i], f"{t.daily_gain:.2f}%", f_badge, (0, 0, 0))
 
     buf = BytesIO()
     img.convert("RGB").save(buf, format="JPEG", quality=92)
@@ -450,27 +464,30 @@ def generate_image_wide(tokens: list[TokenData]) -> BytesIO:
     draw = ImageDraw.Draw(img)
     print(f"   📐 Wide: {img.size[0]}x{img.size[1]}")
 
-    f_badge = _load_font(FONT_MEDIUM, 14)
-    f_ticker = _load_font(FONT_BLACK, 18)
-    f_price = _load_font(FONT_REGULAR, 14)
+    # Координаты из Figma (640×360)
+    # Logo: 36×36, Name: h12, Price: h9, Pill: ~59×24, %text: h9
+    f_badge = _load_font(FONT_MEDIUM, 9)
+    f_ticker = _load_font(FONT_BLACK, 12)
+    f_price = _load_font(FONT_REGULAR, 9)
 
-    ROW_Y = [54, 118, 182, 246, 310]  # шаг 64
-    LOGO_X = 323
-    TICKER_X = 352
-    TICKER_Y_OFF = -1
-    PRICE_X = 351
-    PRICE_Y_OFF = 17
-    BADGE_X = 560
-    LOGO_SIZE = 40  # было 45, -10%
+    LOGO_XY = [(306, 37), (306, 100), (306, 163), (306, 226), (306, 289)]
+    LOGO_SIZE = 36
+    NAME_X = 352
+    NAME_Y = [41, 104, 167, 230, 293]
+    PRICE_X = 352
+    PRICE_Y = [60, 123, 186, 249, 312]
+    # Pill center: X≈561 (531+59/2 ≈ 561), Y≈55 (43+24/2=55)
+    PILL_CX = [561, 560, 561, 562, 562]
+    PILL_CY = [55, 118, 181, 244, 307]
 
     for i, t in enumerate(tokens[:5]):
-        y = ROW_Y[i]
+        lx, ly = LOGO_XY[i]
         logo = get_token_logo(t, LOGO_SIZE)
-        img.paste(logo, (LOGO_X - LOGO_SIZE // 2, y - LOGO_SIZE // 2), logo)
-        # Wide: тикер сверху, цена снизу (2 строки — не пересекаются)
-        _draw_at_bottomleft(draw, TICKER_X, y + TICKER_Y_OFF, t.symbol, f_ticker, (255, 255, 255))
-        _draw_at_bottomleft(draw, PRICE_X, y + PRICE_Y_OFF, f"${fmt_price(t.price)}", f_price, (180, 180, 200))
-        _draw_centered(draw, BADGE_X, y, f"{t.daily_gain:.2f}%", f_badge, (0, 0, 0))
+        img.paste(logo, (lx, ly), logo)
+        # Wide: тикер сверху (bold white), цена снизу (regular gray)
+        _draw_at_topleft(draw, NAME_X, NAME_Y[i], t.symbol, f_ticker, (255, 255, 255))
+        _draw_at_topleft(draw, PRICE_X, PRICE_Y[i], f"${fmt_price(t.price)}", f_price, (180, 180, 200))
+        _draw_centered(draw, PILL_CX[i], PILL_CY[i], f"{t.daily_gain:.2f}%", f_badge, (0, 0, 0))
 
     buf = BytesIO()
     img.convert("RGB").save(buf, format="JPEG", quality=92)
